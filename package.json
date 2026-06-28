@@ -1,0 +1,21 @@
+{
+  "name": "rsi",
+  "version": "0.1.0",
+  "description": "Minimal recursive self-improvement architecture with swappable LLM providers",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node --env-file=.env dist/index.js",
+    "dev": "node --env-file=.env --import tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "packageManager": "pnpm@9.15.5",
+  "keywords": ["rsi", "llm", "agent", "self-improvement"],
+  "license": "MIT",
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "@types/node": "^22.10.2"
+  }
+}
