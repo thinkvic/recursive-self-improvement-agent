@@ -1,6 +1,6 @@
 import type { LLMProvider, Message } from "../llm/index.js";
 
-export interface RSIConfig {
+export interface RefineConfig {
   /** The goal the system is trying to achieve / optimize toward. */
   task: string;
   /** Max improvement iterations. */
@@ -8,27 +8,31 @@ export interface RSIConfig {
   /** Stop early once the critic score reaches this threshold (0–10). */
   targetScore?: number;
   /** Optional callback fired after every iteration for logging/streaming. */
-  onStep?: (step: RSIStep) => void;
+  onStep?: (step: RefineStep) => void;
 }
 
-export interface RSIStep {
+export interface RefineStep {
   iteration: number;
   candidate: string;
   critique: string;
   score: number;
 }
 
-export interface RSIResult {
+export interface RefineResult {
   best: string;
   score: number;
-  iterations: RSIStep[];
+  iterations: RefineStep[];
 }
 
 /**
- * Minimal recursive self-improvement loop.
+ * Iterative solution refiner (generate → critique → refine).
  *
- * Architecture (the "self-improvement" cycle):
- *   1. GENERATE  — produce/refine a candidate solution.
+ * NOTE: This improves the *output* for a single task — it does NOT change its
+ * own prompts or persist anything between runs. For genuine self-improvement
+ * (the agent rewriting its own system prompt), see `PromptOptimizer`.
+ *
+ * The refinement cycle:
+ *   1. GENERATE  — produce a candidate solution.
  *   2. CRITIQUE  — the model critiques its own output and scores it.
  *   3. REFINE    — feed the critique back in to produce a better candidate.
  *   4. Repeat until the score plateaus, hits the target, or runs out of budget.
@@ -36,19 +40,19 @@ export interface RSIResult {
  * The model provider is fully swappable — this loop only depends on the
  * `LLMProvider` interface, never on a concrete vendor.
  */
-export class RSIEngine {
+export class SolutionRefiner {
   constructor(private readonly llm: LLMProvider) {}
 
-  async run(config: RSIConfig): Promise<RSIResult> {
+  async run(config: RefineConfig): Promise<RefineResult> {
     const maxIterations = config.maxIterations ?? 5;
     const targetScore = config.targetScore ?? 9;
-    const steps: RSIStep[] = [];
+    const steps: RefineStep[] = [];
 
     let candidate = await this.generate(config.task);
 
     for (let i = 1; i <= maxIterations; i++) {
       const { critique, score } = await this.critique(config.task, candidate);
-      const step: RSIStep = { iteration: i, candidate, critique, score };
+      const step: RefineStep = { iteration: i, candidate, critique, score };
       steps.push(step);
       config.onStep?.(step);
 
